@@ -165,6 +165,23 @@ You must provide `pdf_uri`, a full `project` form, or both. See `samples/` for c
 
 ---
 
+## Testing the container locally
+
+The image includes AWS's Lambda emulator, so it can be tested without an AWS account. This runs the offline mock model, so no API keys are needed:
+
+```bash
+docker build --platform linux/amd64 --provenance=false -t hvac-bod-agent .
+docker run -d --name bod-test -p 127.0.0.1:9000:8080 -e MOCK_LLM=1 -e LOCAL_STORAGE=1 hvac-bod-agent
+
+curl -X POST http://127.0.0.1:9000/2015-03-31/functions/function/invocations -d @samples/event_form.json
+
+docker rm -f bod-test
+```
+
+Send one request at a time: the emulator can crash if a second arrives while the first is still running.
+
+---
+
 ## Deploying to AWS
 
 These commands assume the `agent_bidding` Lambda function and an ECR repository of the same name already exist. Set `ACCOUNT` to your AWS account ID:

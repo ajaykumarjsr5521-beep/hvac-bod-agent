@@ -51,10 +51,12 @@ How this project reached its current state: what was tested, what broke, how it 
 - 66 offline tests pass, and the linter is clean.
 - Live runs completed from the form and from a PDF brief (a made-up hospital project with areas in square feet).
 
+- The Docker image builds (1.1 GB on disk) and runs under the Lambda emulator on Python 3.13, using the mock model. Form and API Gateway requests returned a report, invalid requests returned 400, and a missed target date was flagged. PDF text extraction and loading of the Gemini and OpenAI clients were checked separately inside the container. No live model call has been made from the container.
+
 ## 7. Known limits
 
 - **Results vary between runs.** The same brief has produced chilled-water and VRF systems, with costs from about USD 1.7 to 3.0 million. An engineer must review every report before it is used in a bid.
 - The redundancy check covers the main cooling plant only, when its size is given in TR. Server room units are left to the model review.
 - The finish date assumes that work starts on the day the report is made.
-- The Docker build and the AWS deployment have not been tested.
+- The AWS deployment (Lambda, S3, DynamoDB) has not been tested.
 - `create_react_agent` is deprecated in LangGraph 1.x and will need replacing before 2.0.
