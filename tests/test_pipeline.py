@@ -80,3 +80,18 @@ def test_api_gateway_body_is_unwrapped(form_event):
 def test_malformed_event_returns_400(event):
     resp = lambda_handler(event, None)
     assert resp["statusCode"] == 400 and _body(resp)["error_code"] == "INVALID_REQUEST"
+
+
+def test_false_redundancy_is_sent_back(form_event):
+    llm = MockLLMClient(TokenTracker())
+    original = llm._system_selection
+
+    def select(p):
+        units = 3 if p.get("critic_feedback") else 2
+        return original(p).model_copy(update={"primary_equipment": [f"{units} x 225 TR Chillers (N+1)"]})
+
+    llm._system_selection = select
+    state = build_graph(llm).invoke({"project": form_event["project"], "company": form_event["company"],
+                                     "critic_log": []})
+    assert [c["approved"] for c in state["critic_log"] if c["stage"] == "system"] == [False, True]
+    assert state["system"]["primary_equipment"] == ["3 x 225 TR Chillers (N+1)"]

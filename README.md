@@ -6,7 +6,7 @@ You give it a project brief, either as a requirements PDF or a filled-in form. I
 
 ![Architecture](docs/architecture.jpg)
 
-Sample output: [`docs/sample_BOD_Report.pdf`](docs/sample_BOD_Report.pdf)
+Sample output: [`docs/sample_BOD_Report.pdf`](docs/sample_BOD_Report.pdf), an unedited live run with Gemini and web search. How the project was tested and fixed: [`build_log.md`](build_log.md)
 
 ---
 
@@ -38,6 +38,7 @@ One request runs as a single AWS Lambda invocation, usually in 5–12 minutes wi
 Reviews from a model alone often miss arithmetic and unit errors, so each review runs **deterministic checks first**:
 
 - **Loads**: `tons = kW / 3.517`. The result must be within 0.5–2× the rule-of-thumb value for the building type and climate, the W/m² must be plausible, and ventilation must be present.
+- **System**: if the main cooling plant is called N+1, it must still carry the load with one unit out of service. This check is code only, and a false claim is sent back for a new selection.
 - **BOD**: all 13 sections must be present, with no placeholders (`[TBD]`, lorem ipsum) and no thin sections. The cost total and cooling load in the text must match the estimates. If the timeline overruns the client's target date, the document must say so.
 
 If either the checks or the model review fails, the output is sent back to its node with the feedback, up to `CRITIC_MAX_RETRIES` times. If issues are still open after the last retry, the pipeline finishes anyway. Those issues are listed in an **"Open Review Items"** appendix in the document, so they are never hidden.
@@ -84,7 +85,7 @@ services/
   usage_logger.py          CloudWatch, DynamoDB and quota
   responses.py             Response format and error codes
 user_data/workspace.py     Per-request /tmp folder with cleanup
-tests/                     58 tests, all run offline
+tests/                     66 tests, all run offline
 ```
 
 ---
@@ -109,7 +110,7 @@ Then, on any system:
 ```bash
 python -m pip install -r requirements-dev.txt
 
-python -m pytest                                      # 58 offline tests
+python -m pytest                                      # 66 offline tests
 python scripts/run_local.py --mock                    # full pipeline with the mock model → out/PRJ-1024/BOD_Report.docx
 python scripts/run_local.py --mock --inject-error     # injects a unit error so you can watch the critic reject and the retry fix it
 ```

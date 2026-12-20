@@ -14,6 +14,12 @@ from bidding_agent.tools import KW_PER_TON, rule_of_thumb
 PLACEHOLDER = re.compile(r"\[(tbd|insert|xx+|placeholder)[^\]]*\]|lorem ipsum|\bTBD\b", re.I)
 
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
+COUNT_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
+UNIT_COUNT = re.compile(r"^\W*(\d+|" + "|".join(COUNT_WORDS) + r")\b", re.I)
+CAPACITY_TR = re.compile(r"(\d+(?:\.\d+)?)\s*(?:TR|tons?)\b", re.I)
+MAIN_PLANT = r"(?:chiller|VRF|outdoor unit|condensing unit)"
+N_PLUS_1_PLANT = re.compile(rf"n\s*\+\s*1[^.;,]{{0,60}}{MAIN_PLANT}|{MAIN_PLANT}[^.;,]{{0,60}}n\s*\+\s*1", re.I)
+SERVER_ROOM = re.compile(r"server|precision|\b(?:PAC|CRAC|CRAH)\b", re.I)  # sized for its own load
 
 
 def _mentions(text: str, value: float, tolerance: float) -> bool:
@@ -43,6 +49,25 @@ def check_loads(loads: LoadEstimate, project: ProjectInput) -> list[str]:
     if loads.heating_load_kw < 0:
         issues.append("Heating load cannot be negative.")
     return issues
+
+
+def check_redundancy(lines: list[str], cooling_tons: float) -> list[str]:
+    """A main cooling plant called N+1 must still carry the load with one unit out of service.
+    10% slack allows for loads served by separate units, such as a server room."""
+    lines = [s for line in lines for s in re.split(r"(?<=[.;])\s+", line) if not SERVER_ROOM.search(s)]
+    if not any(N_PLUS_1_PLANT.search(line) for line in lines):
+        return []
+    for line in lines:
+        count, capacity = UNIT_COUNT.search(line), CAPACITY_TR.search(line)
+        if not re.search(MAIN_PLANT, line, re.I) or not count or not capacity:
+            continue
+        units = COUNT_WORDS.get(count[1].lower()) or int(count[1])
+        remaining = (units - 1) * float(capacity[1])
+        if remaining < 0.9 * cooling_tons:
+            return [f"Main cooling plant is called N+1, but {units} x {capacity[1]} TR leaves {remaining:g} TR with "
+                    f"one unit out of service, against a load of {cooling_tons:g} TR. Add or enlarge units, or do not "
+                    f"claim N+1 for it."]
+    return []
 
 
 def check_bod(bod: BODDocument, cost_total: float, cooling_kw: float,

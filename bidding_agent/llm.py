@@ -27,8 +27,17 @@ class LLMClient(Protocol):
               tools: Sequence[Any] = ()) -> T: ...
 
 
+def _tidy(value: Any) -> Any:
+    """3500000.0 -> 3500000, because models copy the trailing .0 into the report."""
+    if isinstance(value, dict):
+        return {k: _tidy(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_tidy(v) for v in value]
+    return int(value) if isinstance(value, float) and value.is_integer() else value
+
+
 def _user_message(payload: dict[str, Any]) -> str:
-    return "Inputs (JSON):\n" + json.dumps(payload, indent=2, default=str)
+    return "Inputs (JSON):\n" + json.dumps(_tidy(payload), indent=2, default=str)
 
 
 def build_model(s: Settings):

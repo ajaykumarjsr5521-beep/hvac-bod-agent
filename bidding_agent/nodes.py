@@ -10,6 +10,7 @@ from bidding_agent.llm import LLMClient
 from bidding_agent.schedule import check_schedule
 from bidding_agent.state import BODState
 from bidding_agent.tools import convert_kw_to_tons, hvac_rule_of_thumb
+from config import get_settings
 
 log = logging.getLogger(__name__)
 
@@ -47,8 +48,19 @@ class Nodes:
     # 3 -----------------------------------------------------------------------
     def system_selection(self, state: BODState) -> dict[str, Any]:
         payload = {"project": state["project"], "context": state["context"], "loads": state["loads"]}
-        system = self.llm.structured("system_selection", prompts.SYSTEM_SELECTION, payload, S.HVACSystem)
-        return {"system": system.model_dump()}
+        reviews: list[dict[str, Any]] = []
+        # Code-only review, so the retry happens here instead of through a critic node.
+        for attempt in range(1, get_settings().critic_max_retries + 2):
+            system = self.llm.structured("system_selection", prompts.SYSTEM_SELECTION, payload, S.HVACSystem)
+            lines = [*system.primary_equipment, system.system_type, system.description, system.rationale]
+            issues = critic.check_redundancy(lines, state["loads"]["cooling_tons"])
+            verdict = S.CriticVerdict(approved=not issues, issues=issues, feedback=" ".join(issues))
+            log.info("System check attempt %s: approved=%s %s", attempt, verdict.approved, issues)
+            reviews.append({"stage": "system", "attempt": attempt, **verdict.model_dump()})
+            if verdict.approved:
+                break
+            payload["critic_feedback"] = verdict.feedback
+        return {"system": system.model_dump(), "critic_log": reviews}
 
     # 4a / 4b (parallel) — both receive the system chosen in step 3 ----------
     def cost(self, state: BODState) -> dict[str, Any]:
@@ -75,6 +87,8 @@ class Nodes:
         bod = S.BODDocument(**state["bod"])
         auto = critic.check_bod(bod, state["cost"]["total_usd"], state["loads"]["cooling_load_kw"],
                                 state["timeline"]["schedule"])
+        auto += critic.check_redundancy([line for s in bod.sections for line in (*s.bullets, s.body)],
+                                        state["loads"]["cooling_tons"])
         model = self.llm.structured("critic_bod", prompts.CRITIC_BOD,
                                     {"bod": state["bod"], "loads": state["loads"], "cost": state["cost"],
                                      "timeline": state["timeline"], "automated_check_failures": auto},

@@ -19,7 +19,12 @@ If `critic_feedback` is present in the inputs, fix every issue it lists."""
 SYSTEM_SELECTION = """You are an HVAC system designer. Propose ONE HVAC system that best
 fits the building type, loads, climate, budget and special requirements.
 Name the system precisely, list its primary equipment, and justify the choice
-against at least one realistic alternative."""
+against at least one realistic alternative.
+Give unit quantities and capacities. Call equipment N+1 only if the full cooling load is
+still met with one unit out of service (e.g. 400 TR needs 3 x 200 TR for N+1; 2 x 200 TR is N).
+For separately cooled rooms such as a server room, state the room's cooling load and apply
+the same rule to its units (e.g. 100 kW needs 2 x 100 kW or 3 x 50 kW for N+1).
+If `critic_feedback` is present in the inputs, fix every issue it lists."""
 
 COST = """You are an MEP cost estimator. Estimate the installed cost of the SELECTED
 HVAC system given in `system` (not a generic system). Use web search for
@@ -37,6 +42,7 @@ Write exactly these {len(BOD_SECTIONS)} sections, in this order, using these exa
 {chr(10).join(f'{i + 1}. {t}' for i, t in enumerate(BOD_SECTIONS))}
 Rules:
 - Use ONLY the numbers given in the inputs (loads, system, cost, timeline). Do not change them.
+- Write figures as a client would read them: USD 3,500,000, not 3500000.0.
 - Formal, third-person, professional tone. No placeholders like [TBD] or lorem ipsum.
 - Name the submitting company from `company.name` in the Project Overview.
 - Cite real codes (ASHRAE 62.1, 90.1, 55, local energy code) where relevant.
@@ -59,7 +65,9 @@ supported by the inputs. Automated check results are included; treat any
 failed check as a reason to reject. If you reject, give specific, actionable feedback.
 Target date: if `timeline.schedule.meets_target` is false, a document that openly says the
 target is missed is CORRECT; do not reject it for that or for the overrun itself. Reject
-only if the document claims the target is met."""
+only if the document claims the target is met.
+Redundancy: reject an N+1 claim for main plant if the remaining units could not carry the
+cooling load in `loads` with one unit out of service."""
 
 PDF_EXTRACT = """Extract the HVAC project brief from this requirements document text.
 Return building type, location (city, country), gross area in m2 (convert from

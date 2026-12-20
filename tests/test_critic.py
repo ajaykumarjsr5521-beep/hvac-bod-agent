@@ -60,3 +60,20 @@ def test_bod_wrong_numbers_still_caught():
     issues = critic.check_bod(_bod("Total cost is USD 13,120,000 and cooling is 11,518 kW."), 3_120_000, 1518.0)
     assert any("Cost total" in i for i in issues)
     assert any("Cooling load" in i for i in issues)
+
+
+@pytest.mark.parametrize("line", ["2 x 225 TR Water-Cooled Centrifugal Chillers (N+1 configuration)",
+                                  "Two Centrifugal Chillers (each 200 TR capacity with N+1 configuration)",
+                                  "3 x 130 TR VRF outdoor units (N+1)"])
+def test_false_n_plus_1_is_caught(line):
+    assert any("N+1" in i for i in critic.check_redundancy([line], 412.3))
+
+
+def test_n_plus_1_claim_in_the_text_is_compared_with_the_schedule():
+    assert critic.check_redundancy(["2 x 225 TR Centrifugal Chillers", "The N+1 water-cooled chiller plant"], 412.3)
+
+
+@pytest.mark.parametrize("lines", [["3 x 225 TR Centrifugal Chillers (N+1)"], ["2 x 225 TR Centrifugal Chillers"],
+                                   ["2 x 225 TR Centrifugal Chillers", "2 x 35 kW PAC units (N+1) for server room"]])
+def test_valid_redundancy_passes(lines):
+    assert critic.check_redundancy(lines, 412.3) == []
