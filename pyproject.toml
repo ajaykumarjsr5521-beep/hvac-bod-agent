@@ -1,0 +1,15 @@
+[project]
+name = "hvac-bod-agent"
+version = "1.0.0"
+description = "Multi-agent system that writes HVAC Basis of Design documents for bids"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,9 @@
+{
+  "project_id": "PRJ-2048",
+  "user_id": "user-42",
+  "environment": "Production",
+  "pdf_uri": "s3://bod-inputs/PRJ-2048/requirements.pdf",
+  "output_uri": "s3://bod-outputs/PRJ-2048/BOD_Report.docx",
+  "company": {"name": "Apex MEP Consultants"},
+  "project": {"budget_usd": 2000000}
+}

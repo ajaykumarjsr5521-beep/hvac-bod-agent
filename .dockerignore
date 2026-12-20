@@ -1,0 +1,7 @@
+tests/
+samples/
+scripts/
+docs/
+out/
+.env
+**/__pycache__

@@ -1,0 +1,62 @@
+import pytest
+
+from bidding_agent import critic
+from bidding_agent.schemas import BOD_SECTIONS, BODDocument, BODSection, CriticVerdict, LoadEstimate, ProjectInput
+from bidding_agent.tools import rule_of_thumb
+
+PROJECT = ProjectInput(building_type="office", location="Pune, India", gross_area_m2=10000, floors=5)
+
+
+def _loads(**over):
+    ref = rule_of_thumb("office", 10000, "Pune, India")
+    base = dict(cooling_load_kw=ref["cooling_load_kw"], heating_load_kw=ref["heating_load_kw"],
+                cooling_tons=ref["cooling_tons"], ventilation_l_s=ref["ventilation_l_s"], method="area")
+    return LoadEstimate(**{**base, **over})
+
+
+def test_good_loads_pass():
+    assert critic.check_loads(_loads(), PROJECT) == []
+
+
+def test_ton_conversion_error_caught():
+    issues = critic.check_loads(_loads(cooling_tons=1000), PROJECT)
+    assert any("3.517" in i for i in issues)
+
+
+def test_implausible_load_caught():
+    issues = critic.check_loads(_loads(cooling_load_kw=50, cooling_tons=14.2), PROJECT)
+    assert any("rule-of-thumb" in i for i in issues)
+
+
+def test_bod_missing_sections_and_placeholders():
+    bod = BODDocument(title="t", sections=[BODSection(title="Project Overview", body="Cost is [TBD] for now ok")])
+    issues = critic.check_bod(bod, 1_000_000, 500.0)
+    assert any("Missing sections" in i for i in issues)
+    assert any("placeholder" in i for i in issues)
+
+
+def test_bod_complete_passes():
+    secs = [BODSection(title=t, body="Total installed cost is USD 1,000,000 for a 500 kW plant.")
+            for t in BOD_SECTIONS]
+    assert critic.check_bod(BODDocument(title="t", sections=secs), 1_000_000, 500.0) == []
+
+
+def test_auto_failure_overrides_model_approval():
+    v = critic.combine(["bad units"], CriticVerdict(approved=True))
+    assert not v.approved and "bad units" in v.feedback
+
+
+def _bod(body):
+    return BODDocument(title="t", sections=[BODSection(title=t, body=body) for t in BOD_SECTIONS])
+
+
+@pytest.mark.parametrize("load", ["1518 kW", "1,518 kW", "1,518.0 kW", "1 518 kW"])
+def test_bod_number_formats_accepted(load):
+    assert critic.check_bod(_bod(f"Total cost is USD 3,120,000 and peak cooling is {load}."), 3_120_000, 1518.0) == []
+
+
+def test_bod_wrong_numbers_still_caught():
+    # 11518 and 13120000 contain the right digits but are different numbers.
+    issues = critic.check_bod(_bod("Total cost is USD 13,120,000 and cooling is 11,518 kW."), 3_120_000, 1518.0)
+    assert any("Cost total" in i for i in issues)
+    assert any("Cooling load" in i for i in issues)

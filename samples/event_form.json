@@ -1,0 +1,24 @@
+{
+  "project_id": "PRJ-1024",
+  "user_id": "user-42",
+  "environment": "Development",
+  "output_uri": "out/PRJ-1024/BOD_Report.docx",
+  "company": {
+    "name": "Apex MEP Consultants",
+    "address": "Baner, Pune, Maharashtra",
+    "contact_person": "Project Lead",
+    "email": "bids@apexmep.example",
+    "phone": "+91 20 0000 0000"
+  },
+  "project": {
+    "project_name": "Riverside Corporate Tower",
+    "building_type": "office",
+    "location": "Pune, India",
+    "gross_area_m2": 12000,
+    "floors": 8,
+    "occupants": 1100,
+    "budget_usd": 3500000,
+    "target_completion": "Q4 2027",
+    "special_requirements": ["IGBC Gold target", "24x7 server room on level 3"]
+  }
+}
