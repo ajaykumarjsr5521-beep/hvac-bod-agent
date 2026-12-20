@@ -95,3 +95,15 @@ def test_false_redundancy_is_sent_back(form_event):
                                      "critic_log": []})
     assert [c["approved"] for c in state["critic_log"] if c["stage"] == "system"] == [False, True]
     assert state["system"]["primary_equipment"] == ["3 x 225 TR Chillers (N+1)"]
+
+
+@pytest.mark.parametrize("field", ["output_uri", "pdf_uri"])
+@pytest.mark.parametrize("uri", ["out/report.docx", "s3://bucket-only", "s3:///key.docx", "s3://bucket/folder/"])
+def test_bad_s3_address_is_rejected_before_any_model_call(form_event, monkeypatch, field, uri):
+    monkeypatch.setenv("LOCAL_STORAGE", "0")
+    monkeypatch.setattr("services.lambda_services.log_usage", lambda *a, **k: None)
+    monkeypatch.setattr("services.lambda_services.make_client", lambda tracker: pytest.fail("model client created"))
+    event = {**form_event, "output_uri": "s3://bucket/report.docx", field: uri}
+    result = process_request(event)
+    assert result["statusCode"] == 400
+    assert field in json.loads(result["body"])["message"]

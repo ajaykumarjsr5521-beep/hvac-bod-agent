@@ -31,6 +31,12 @@ def _validate(event: dict[str, Any]) -> dict[str, Any]:
         raise BODError(ErrorCode.INVALID_REQUEST, f"Unknown environment {event['environment']!r}", 400)
     if not event.get("pdf_uri") and not event.get("project"):
         raise BODError(ErrorCode.INVALID_REQUEST, "Provide either pdf_uri or a project form.", 400)
+    for field in ("output_uri", "pdf_uri"):
+        if event.get(field):
+            try:
+                storage.check_uri(str(event[field]))
+            except ValueError as e:
+                raise BODError(ErrorCode.INVALID_REQUEST, f"{field}: {e}", 400) from e
     return event
 
 

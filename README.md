@@ -85,7 +85,7 @@ services/
   usage_logger.py          CloudWatch, DynamoDB and quota
   responses.py             Response format and error codes
 user_data/workspace.py     Per-request /tmp folder with cleanup
-tests/                     75 tests, all run offline
+tests/                     83 tests, all run offline
 ```
 
 ---
@@ -110,7 +110,7 @@ Then, on any system:
 ```bash
 python -m pip install -r requirements-dev.txt
 
-python -m pytest                                      # 75 offline tests
+python -m pytest                                      # 83 offline tests
 python scripts/run_local.py --mock                    # full pipeline with the mock model → out/PRJ-1024/BOD_Report.docx
 python scripts/run_local.py --mock --inject-error     # injects a unit error so you can watch the critic reject and the retry fix it
 ```
@@ -197,6 +197,8 @@ docker build --platform linux/amd64 --provenance=false -t $IMAGE .
 docker push $IMAGE
 aws lambda update-function-code --region $REGION --function-name agent_bidding --image-uri $IMAGE
 ```
+
+Live runs take longer than API Gateway's default limit of about 30 seconds, so start the function asynchronously (`InvocationType=Event`) and collect the report from S3.
 
 Recommended Lambda settings: **15-minute timeout**, 1024 MB memory, and 512 MB or more of ephemeral storage. The function's role needs `s3:GetObject` on the input bucket, `s3:PutObject` on the output bucket, `dynamodb:PutItem` and `dynamodb:UpdateItem` on the two tables, and CloudWatch Logs access. Keep the API keys in Secrets Manager or encrypted environment variables.
 
