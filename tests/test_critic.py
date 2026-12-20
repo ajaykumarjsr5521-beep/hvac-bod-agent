@@ -77,3 +77,30 @@ def test_n_plus_1_claim_in_the_text_is_compared_with_the_schedule():
                                    ["2 x 225 TR Centrifugal Chillers", "2 x 35 kW PAC units (N+1) for server room"]])
 def test_valid_redundancy_passes(lines):
     assert critic.check_redundancy(lines, 412.3) == []
+
+
+SELECTED = ["3 x 250 TR Water-Cooled Screw Chillers (N+1)", "3 x 300 TR Cooling Towers", "2 x 60 kW PAC units"]
+
+
+@pytest.mark.parametrize("line", [
+    "3 x 300 TR Water-Cooled Screw Chillers in N+1 configuration",
+    "The central plant utilizes three 300 TR water-cooled screw chillers",
+    "Chillers: 4 x 250 TR screw chillers",
+])
+def test_plant_that_was_not_priced_is_caught(line):
+    assert any("3 x 250 TR" in i for i in critic.check_plant_matches([line], SELECTED))
+
+
+@pytest.mark.parametrize("line", [
+    "Three 250 TR water-cooled screw chillers in N+1",
+    "Two 250 TR chillers carry the peak load with one on standby",
+    "3 x 350 TR cooling towers serve the chiller plant",
+    "Peak cooling load is 448.7 TR, met by the chiller plant",
+    "2 x 60 kW precision units",
+])
+def test_selected_plant_passes(line):
+    assert critic.check_plant_matches([line], SELECTED) == []
+
+
+def test_plant_check_needs_a_sized_selection():
+    assert critic.check_plant_matches(["3 x 300 TR chillers"], ["Water-cooled chillers"]) == []

@@ -19,6 +19,9 @@ UNIT_COUNT = re.compile(r"^\W*(\d+|" + "|".join(COUNT_WORDS) + r")\b", re.I)
 CAPACITY_TR = re.compile(r"(\d+(?:\.\d+)?)\s*(?:TR|tons?)\b", re.I)
 MAIN_PLANT = r"(?:chiller|VRF|outdoor unit|condensing unit)"
 N_PLUS_1_PLANT = re.compile(rf"n\s*\+\s*1[^.;,]{{0,60}}{MAIN_PLANT}|{MAIN_PLANT}[^.;,]{{0,60}}n\s*\+\s*1", re.I)
+PLANT_UNITS = re.compile(  # "3 x 250 TR screw chillers", "three 250 TR chillers"; not towers or pumps
+    r"\b(\d+|" + "|".join(COUNT_WORDS) + r")\s*(?:x|×|nos?\.?)?\s*(\d+(?:\.\d+)?)[\s-]*(?:TR|tons?)\b"
+    rf"(?:(?!tower|pump)[^.;,\n]){{0,60}}?{MAIN_PLANT}", re.I)
 SERVER_ROOM = re.compile(r"server|precision|\b(?:PAC|CRAC|CRAH)\b", re.I)  # sized for its own load
 
 
@@ -67,6 +70,25 @@ def check_redundancy(lines: list[str], cooling_tons: float) -> list[str]:
             return [f"Main cooling plant is called N+1, but {units} x {capacity[1]} TR leaves {remaining:g} TR with "
                     f"one unit out of service, against a load of {cooling_tons:g} TR. Add or enlarge units, or do not "
                     f"claim N+1 for it."]
+    return []
+
+
+def _plant_units(lines: list[str]) -> list[tuple[int, float]]:
+    text = re.sub(r"(?<=\d),(?=\d{3})", "", "\n".join(lines))
+    return [(COUNT_WORDS.get(n.lower()) or int(n), float(tr)) for n, tr in PLANT_UNITS.findall(text)]
+
+
+def check_plant_matches(lines: list[str], equipment: list[str]) -> list[str]:
+    """The report must describe the main plant that was selected and priced. Fewer units of a
+    selected size are fine, since a report may describe the duty units alone."""
+    selected = _plant_units(equipment)
+    if not selected:
+        return []
+    for units, tr in _plant_units(lines):
+        if not any(tr == size and units <= count for count, size in selected):
+            plant = ", ".join(f"{count} x {size:g} TR" for count, size in selected)
+            return [f"The report describes {units} x {tr:g} TR main plant units, but the selected and priced "
+                    f"system has {plant}. Use the selected equipment."]
     return []
 
 

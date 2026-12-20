@@ -42,6 +42,8 @@ Write exactly these {len(BOD_SECTIONS)} sections, in this order, using these exa
 {chr(10).join(f'{i + 1}. {t}' for i, t in enumerate(BOD_SECTIONS))}
 Rules:
 - Use ONLY the numbers given in the inputs (loads, system, cost, timeline). Do not change them.
+- Keep the equipment quantities and capacities in `system` exactly as given, even if feedback
+  suggests others: the cost is based on them.
 - Write figures as a client would read them: USD 3,500,000, not 3500000.0.
 - Formal, third-person, professional tone. No placeholders like [TBD] or lorem ipsum.
 - Name the submitting company from `company.name` in the Project Overview.
@@ -66,8 +68,10 @@ failed check as a reason to reject. If you reject, give specific, actionable fee
 Target date: if `timeline.schedule.meets_target` is false, a document that openly says the
 target is missed is CORRECT; do not reject it for that or for the overrun itself. Reject
 only if the document claims the target is met.
-Redundancy: reject an N+1 claim for main plant if the remaining units could not carry the
-cooling load in `loads` with one unit out of service."""
+Redundancy: code has already checked whether the main cooling plant is truly N+1. Reject an
+N+1 claim for it only if `automated_check_failures` says so; do not redo that calculation.
+Equipment: sizes and quantities must match `system`. Never ask for them to be changed, since
+the cost is based on them."""
 
 PDF_EXTRACT = """Extract the HVAC project brief from this requirements document text.
 Return building type, location (city, country), gross area in m2 (convert from

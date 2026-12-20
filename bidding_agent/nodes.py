@@ -87,11 +87,13 @@ class Nodes:
         bod = S.BODDocument(**state["bod"])
         auto = critic.check_bod(bod, state["cost"]["total_usd"], state["loads"]["cooling_load_kw"],
                                 state["timeline"]["schedule"])
-        auto += critic.check_redundancy([line for s in bod.sections for line in (*s.bullets, s.body)],
-                                        state["loads"]["cooling_tons"])
+        lines = [line for s in bod.sections for line in (*s.bullets, s.body)]
+        auto += critic.check_redundancy(lines, state["loads"]["cooling_tons"])
+        auto += critic.check_plant_matches(lines, state["system"]["primary_equipment"])
         model = self.llm.structured("critic_bod", prompts.CRITIC_BOD,
-                                    {"bod": state["bod"], "loads": state["loads"], "cost": state["cost"],
-                                     "timeline": state["timeline"], "automated_check_failures": auto},
+                                    {"bod": state["bod"], "loads": state["loads"], "system": state["system"],
+                                     "cost": state["cost"], "timeline": state["timeline"],
+                                     "automated_check_failures": auto},
                                     S.CriticVerdict)
         verdict = critic.combine(auto, model)
         log.info("BOD critic attempt %s: approved=%s %s", state["bod_attempts"], verdict.approved, verdict.issues)
