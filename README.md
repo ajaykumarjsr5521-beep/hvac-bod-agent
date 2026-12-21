@@ -63,6 +63,7 @@ These address weaknesses that are common in first versions of agent pipelines li
 ## Project structure
 
 ```
+app.py                     Web page (Gradio) for the free Hugging Face Space
 handler.py                 Lambda entry point (direct or API Gateway events)
 config.py                  Settings from environment variables
 bidding_agent/
@@ -85,6 +86,8 @@ services/
   usage_logger.py          CloudWatch, DynamoDB and quota
   responses.py             Response format and error codes
 user_data/workspace.py     Per-request /tmp folder with cleanup
+scripts/deploy_space.py    Publishes the web page to a Hugging Face Space
+deploy/space_README.md     The Space's settings and description
 tests/                     83 tests, all run offline
 ```
 
@@ -165,6 +168,27 @@ You must provide `pdf_uri`, a full `project` form, or both. See `samples/` for c
 
 ---
 
+## Free web version (Hugging Face Spaces)
+
+`app.py` is a web page for the agent, hosted free on Hugging Face Spaces (no card needed). Reports are kept on the host and usage is logged, so no AWS account is needed.
+
+- **Demo mode** uses the offline sample model: free and open to everyone.
+- **Live mode** uses Gemini and Tavily. It needs the `ACCESS_CODE` secret, so visitors cannot use up your free quota, and is capped at `LIVE_DAILY_LIMIT` runs a day (default 20).
+
+Run it locally with `pip install gradio` and `python app.py`, then open http://127.0.0.1:7860.
+
+To publish, create a free Hugging Face account and a token with write access, then:
+
+```bash
+pip install huggingface_hub
+hf auth login
+python scripts/deploy_space.py YOUR_USER/hvac-bod-agent --secrets
+```
+
+`--secrets` stores the keys in `.env` as private Space secrets and creates an access code if `.env` has none. Leave it out to publish demo mode only. On Gemini's free tier, Google may use what is sent to improve its products, so avoid confidential briefs in live mode.
+
+---
+
 ## Testing the container locally
 
 The image includes AWS's Lambda emulator, so it can be tested without an AWS account. This runs the offline mock model, so no API keys are needed:
@@ -211,7 +235,7 @@ DynamoDB tables:
 
 ## Tech stack
 
-Python 3.13 · LangGraph · LangChain · Google Gemini (default) or OpenAI GPT-4o · Tavily · pdfplumber · python-docx · Pydantic · AWS Lambda (container) · ECR · S3 · DynamoDB · CloudWatch · pytest
+Python 3.13 · LangGraph · LangChain · Google Gemini (default) or OpenAI GPT-4o · Tavily · pdfplumber · python-docx · Pydantic · Gradio · Hugging Face Spaces · AWS Lambda (container) · ECR · S3 · DynamoDB · CloudWatch · pytest
 
 ## Limitations
 
